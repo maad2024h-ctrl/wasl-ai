@@ -5,70 +5,47 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>وَصْل</title>
 <link rel="manifest" href="manifest.json">
-<script src="https://js.puter.com/v2/"></script>
 <style>
-:root{--bg:#faf9f5;--card:#fff;--soft:#f0eee6;--text:#1f1e1d;--mute:#6f6d66;--line:#e3e0d5;--a:#ad5232}
-@media(prefers-color-scheme:dark){:root{--bg:#262624;--card:#30302e;--soft:#1f1e1d;--text:#f5f4ee;--mute:#b0aea5;--line:#454440;--a:#e08a68}}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#faf9f5;--card:#fff;--soft:#f0eee6;--text:#1f1e1d;--line:#e3e0d5;--a:#ad5232}
+@media(prefers-color-scheme:dark){:root{--bg:#262624;--card:#30302e;--soft:#1f1e1d;--text:#f5f4ee;--line:#454440;--a:#e08a68}}
+*{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.8 system-ui,sans-serif}
 button{font:inherit;color:inherit;border:0;background:none;min-width:44px;min-height:44px;border-radius:12px}
-button:disabled{opacity:.4}
-header{display:flex;justify-content:space-between;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;font-size:22px}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px;font-size:22px}
 main{flex:1;overflow:auto;padding:8px 18px}
 .hello{height:100%;display:grid;place-content:center;font:32px/1.6 Georgia,serif;text-align:center}
 .msg{white-space:pre-wrap;overflow-wrap:anywhere;margin:18px 0}
 .user{background:var(--soft);padding:8px 16px;border-radius:18px;width:fit-content;max-width:85%}
-.note{color:var(--mute);font-size:13px}
-.msg img,.msg video,.msg audio{display:block;max-width:100%;border-radius:12px}
-footer{margin:0 10px calc(10px + env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--line);border-radius:24px;padding:8px}
-textarea{width:100%;border:0;outline:0;resize:none;background:none;color:inherit;font:inherit;padding:6px 10px}
-.row{display:flex;gap:4px}
-.end{margin-inline-start:auto}
+footer{margin:0 10px 10px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:8px}
+textarea,input{width:100%;border:0;outline:0;background:none;color:inherit;font:inherit;padding:8px 10px}
+textarea{resize:none}
+.row{display:flex;justify-content:space-between}
 .main{background:var(--a);color:var(--bg)}
-#shade{position:fixed;inset:0;background:#0007;z-index:1}
-aside{position:absolute;inset:0 0 0 auto;width:80%;max-width:320px;background:var(--bg);padding:calc(16px + env(safe-area-inset-top)) 12px;overflow:auto}
-aside div{display:flex}
-aside div button:first-child{flex:1;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#login{position:fixed;inset:0;z-index:2;background:var(--bg);display:flex;flex-direction:column;justify-content:center;gap:14px;padding:28px;text-align:center}
-#login h1{font:40px Georgia,serif;margin:0}
-#login button{border:1px solid var(--line);min-height:52px}
-#login .main{border:0}
+.shade{position:fixed;inset:0;background:#0007}
+.panel{position:absolute;inset:0 0 0 auto;width:80%;max-width:320px;background:var(--bg);padding:16px 12px;overflow:auto}
+.panel button{width:100%;text-align:right;padding:0 12px}
+.panel input{border:1px solid var(--line);border-radius:12px;margin:8px 0;direction:ltr}
 </style>
 </head>
 <body>
-<div id="login">
-  <h1>وَصْل</h1>
-  <p>كل الذكاء في مكان واحد</p>
-  <button id="in" class="main">تسجيل الدخول</button>
-  <button id="guest">الدخول كضيف</button>
-  <p id="err" class="note"></p>
-</div>
-<header><button id="open" aria-label="القائمة">☰</button>وَصْل<button id="new" aria-label="محادثة جديدة">＋</button></header>
-<div id="shade" hidden>
-  <aside>
-    <button id="out">تسجيل الخروج</button>
-    <p class="note">محادثاتك</p>
-    <section id="list"></section>
-  </aside>
-</div>
+<header><button id="menu" aria-label="محادثاتي">☰</button>وَصْل<button id="settings" aria-label="الإعدادات">⚙</button></header>
 <main id="chat"></main>
 <footer>
-  <div id="preview" class="note"></div>
-  <textarea id="input" rows="1" placeholder="كيف أساعدك؟" aria-label="طلبك"></textarea>
+  <div id="preview"></div>
+  <textarea id="input" rows="1" placeholder="كيف أساعدك؟"></textarea>
   <div class="row">
-    <button id="attach" aria-label="صورة أو كاميرا">📷</button>
-    <button id="mic" class="end" aria-label="إملاء">🎤</button>
-    <button id="talk" aria-label="محادثة صوتية">🔊</button>
+    <button id="attach" aria-label="صورة">📷</button>
     <button id="send" class="main" aria-label="إرسال">↑</button>
   </div>
   <input id="file" type="file" accept="image/*" hidden>
 </footer>
+<div id="shade" class="shade" hidden><div class="panel" id="panel"></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let chats=load('wasl_chats',[]), current=null, msgs=[], photo='', busy=false, models=null, voice=false;
+let key=load('wasl_gemini',''), chats=load('wasl_chats',[]), current=null, msgs=[], photo=null, busy=false;
 
 function el(tag,cls,text){
   const e=document.createElement(tag);
@@ -76,98 +53,15 @@ function el(tag,cls,text){
   if(text)e.textContent=text;
   return e;
 }
-function show(role,text,node){
+function show(role,text){
   $('chat').querySelector('.hello')?.remove();
   const box=el('div','msg '+role,text);
-  if(node)box.append(node);
   $('chat').append(box);
   $('chat').scrollTop=$('chat').scrollHeight;
   return box;
 }
-
-// الدخول
-async function enter(options){
-  $('err').textContent='';
-  try{
-    if(!puter.auth.isSignedIn())await puter.auth.signIn(options);
-    $('login').hidden=true;
-  }catch{$('err').textContent='لم يكتمل الدخول. اسمح بالنوافذ المنبثقة وحاول مرة أخرى.'}
-}
-$('in').onclick=()=>enter();
-$('guest').onclick=()=>enter({attempt_temp_user_creation:true});
-$('out').onclick=()=>{puter.auth.signOut();$('shade').hidden=true;$('login').hidden=false};
-if(window.puter?.auth.isSignedIn())$('login').hidden=true;
-
-// اختيار النماذج والبدائل
-async function getModels(){
-  if(models)return models;
-  let ids=[];
-  try{ids=(await puter.ai.listModels()).map(m=>m.id)}catch{}
-  const newest=re=>ids.filter(i=>re.test(i)).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).pop();
-  models=[newest(/claude-sonnet/),newest(/gemini.*flash/),newest(/gpt-\d/)].filter(Boolean);
-  models.push(undefined);
-  return models;
-}
-async function chat(img){
-  let error;
-  const history=msgs.slice(-20).map(m=>({role:m.role,content:m.content}));
-  for(const model of await getModels()){
-    try{
-      const options=model?{model}:{};
-      const r=img?await puter.ai.chat(msgs.at(-1).content,img,options):await puter.ai.chat(history,options);
-      const c=r.message.content;
-      return Array.isArray(c)?c.map(p=>p.text||'').join(''):c;
-    }catch(e){error=e}
-  }
-  throw error;
-}
-async function answerFor(text,img){
-  const wants=w=>new RegExp('(اصنع|[أا]?عمل|أنشئ|انشئ|سوي|صمم|ارسم).{0,20}('+w+')').test(text);
-  let node, label;
-  if(wants('فيديو')){node=await puter.ai.txt2vid(text);label='[فيديو]'}
-  else if(wants('صوت')){node=await puter.ai.txt2speech(text.split(':').pop());label='[صوت]'}
-  else if(/^ارسم/.test(text)||wants('صورة|شعار')){node=await puter.ai.txt2img(text);label='[صورة]'}
-  else{
-    const answer=await chat(img);
-    show('assistant',answer);
-    return answer;
-  }
-  if(node.tagName!=='IMG')node.controls=true;
-  show('assistant','',node);
-  return label;
-}
-async function send(){
-  const text=$('input').value.trim();
-  if(!text||busy)return;
-  busy=$('send').disabled=$('new').disabled=$('open').disabled=true;
-  $('input').value='';
-  const img=photo;
-  let thumb;
-  if(img){thumb=el('img');thumb.src=img}
-  show('user',text,thumb);
-  msgs.push({role:'user',content:text});
-  const status=show('note','أفكر…');
-  let answer='';
-  try{
-    answer=await answerFor(text,img);
-    msgs.push({role:'assistant',content:answer});
-    status.remove();
-    photo='';
-    $('preview').textContent='';
-    if(!current){current={id:Date.now(),title:msgs[0].content.slice(0,40)};chats.unshift(current)}
-    current.messages=msgs;
-    save('wasl_chats',chats);
-  }catch(e){
-    msgs.pop();
-    $('input').value=text;
-    status.textContent='لم ينجح: '+(e?.error?.message||e?.message||'حاول مرة أخرى');
-  }
-  busy=$('send').disabled=$('new').disabled=$('open').disabled=false;
-  return answer;
-}
-
-// المحادثات
 function openChat(c){
+  if(busy)return;
   current=c;
   msgs=c?[...c.messages]:[];
   $('shade').hidden=true;
@@ -175,65 +69,86 @@ function openChat(c){
   if(!c)$('chat').append(el('div','hello','أهلاً، بماذا أساعدك؟'));
   msgs.forEach(m=>show(m.role,m.content));
 }
-$('open').onclick=()=>{
-  $('list').textContent='';
-  chats.forEach(c=>{
-    const row=el('div'), go=el('button','',c.title), del=el('button','','🗑');
-    go.onclick=()=>openChat(c);
-    del.onclick=()=>{
-      chats=chats.filter(x=>x!==c);
-      save('wasl_chats',chats);
-      row.remove();
-      if(current===c){openChat(null);$('shade').hidden=false}
-    };
-    row.append(go,del);
-    $('list').append(row);
-  });
+function panel(){
+  $('panel').textContent='';
   $('shade').hidden=false;
+  return $('panel');
+}
+function openSettings(){
+  const p=panel(), box=el('input'), ok=el('button','main','حفظ');
+  box.type='password';
+  box.value=key;
+  box.placeholder='Gemini API key';
+  ok.onclick=()=>{key=box.value.trim();save('wasl_gemini',key);$('shade').hidden=true};
+  p.append(el('p','','مفتاح Gemini (مرة واحدة فقط)'),box,ok);
+}
+$('settings').onclick=openSettings;
+$('menu').onclick=()=>{
+  const p=panel(), fresh=el('button','main','＋ محادثة جديدة');
+  fresh.onclick=()=>openChat(null);
+  p.append(fresh);
+  chats.forEach(c=>{
+    const b=el('button','',c.title);
+    b.onclick=()=>openChat(c);
+    p.append(b);
+  });
 };
 $('shade').onclick=e=>{if(e.target===$('shade'))$('shade').hidden=true};
-$('new').onclick=()=>openChat(null);
-$('send').onclick=send;
 
-// الصور
+async function ask(img){
+  const contents=msgs.slice(-20).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}));
+  if(img)contents.at(-1).parts.push({inline_data:img});
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-goog-api-key':key},
+    body:JSON.stringify({contents})
+  });
+  const d=await r.json();
+  if(!r.ok)throw new Error(d.error?.message||'خطأ '+r.status);
+  const text=d.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');
+  if(!text)throw new Error('لم يصل رد');
+  return text;
+}
+async function send(){
+  const text=$('input').value.trim();
+  if(!text||busy)return;
+  if(!key){openSettings();return}
+  busy=true;
+  $('send').disabled=true;
+  $('input').value='';
+  show('user',text);
+  msgs.push({role:'user',content:text});
+  const status=show('assistant','أفكر…');
+  try{
+    const answer=await ask(photo);
+    status.textContent=answer;
+    msgs.push({role:'assistant',content:answer});
+    if(!current){current={id:Date.now(),title:msgs[0].content.slice(0,40)};chats.unshift(current)}
+    current.messages=msgs;
+    save('wasl_chats',chats);
+    photo=null;
+    $('preview').textContent='';
+  }catch(e){
+    msgs.pop();
+    $('input').value=text;
+    status.textContent='لم ينجح: '+e.message;
+  }
+  busy=false;
+  $('send').disabled=false;
+}
+$('send').onclick=send;
 $('attach').onclick=()=>$('file').click();
 $('file').onchange=()=>{
   const f=$('file').files[0];
   if(!f)return;
   const reader=new FileReader();
-  reader.onload=()=>{photo=reader.result;$('preview').textContent='أُرفقت صورة'};
+  reader.onload=()=>{
+    photo={mime_type:f.type,data:reader.result.split(',')[1]};
+    $('preview').textContent='أُرفقت صورة';
+  };
   reader.readAsDataURL(f);
   $('file').value='';
 };
-
-// الصوت
-const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-function listen(done){
-  const r=new Speech();
-  r.lang='ar-SA';
-  r.onresult=e=>done(e.results[0][0].transcript);
-  r.start();
-}
-$('mic').hidden=$('talk').hidden=!Speech;
-$('mic').onclick=()=>listen(t=>$('input').value+=t);
-$('talk').onclick=()=>{
-  if(voice){voice=false;speechSynthesis.cancel();$('preview').textContent='';return}
-  voice=true;
-  turn();
-};
-function turn(){
-  $('preview').textContent='أسمعك… (اضغط 🔊 للإيقاف)';
-  listen(async t=>{
-    if(!voice)return;
-    $('input').value=t;
-    const answer=await send();
-    if(!voice||!answer)return;
-    const u=new SpeechSynthesisUtterance(answer.slice(0,500));
-    u.lang='ar-SA';
-    u.onend=()=>{if(voice)turn()};
-    speechSynthesis.speak(u);
-  });
-}
 openChat(null);
 </script>
 </body>
