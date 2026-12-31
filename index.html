@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>وَصْل</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--soft:#f0f4f9;--text:#1f1f1f;--mute:#5f6368;--a:#1a73e8;--b:#9b5de5}
+@media(prefers-color-scheme:dark){:root{--bg:#131314;--soft:#1e1f20;--text:#e3e3e3;--mute:#a8abb1;--a:#8ab4f8;--b:#c6a0ff}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.8 'IBM Plex Sans Arabic',system-ui,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;min-width:48px;min-height:48px;border-radius:24px}
+button:active{background:#8883}
+button:disabled{opacity:.4}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+header{display:flex;justify-content:space-between;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;font-size:20px;font-weight:500}
+main{flex:1;overflow:auto;padding:8px 20px}
+.hello{height:100%;display:flex;flex-direction:column;justify-content:center;font-size:36px;font-weight:700;line-height:1.5}
+.hello span{background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;margin:18px 0}
+.user{background:var(--soft);padding:10px 18px;border-radius:24px 24px 6px 24px;width:fit-content;max-width:85%}
+.note{color:var(--mute);font-size:13px}
+.msg img,.msg video,.msg audio{display:block;max-width:100%;border-radius:18px;margin-top:8px}
+footer{background:var(--soft);border-radius:32px 32px 0 0;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+textarea{width:100%;border:0;outline:0;resize:none;background:none;color:inherit;font:inherit;padding:6px 10px}
+.row{display:flex;gap:4px}
+.end{margin-inline-start:auto}
+#send{background:var(--a);color:var(--bg)}
+#preview{font-size:13px;color:var(--a);padding:0 10px}
+aside{position:fixed;inset:0 0 0 auto;width:85%;max-width:330px;background:var(--soft);padding:calc(12px + env(safe-area-inset-top)) 12px;overflow:auto;box-shadow:0 0 50px #0007;z-index:2}
+aside div{display:flex}
+aside div button:first-child{flex:1;text-align:right;padding:0 12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#voice{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;z-index:3}
+#orb{width:180px;height:180px;border-radius:50%;background:radial-gradient(circle at 30% 30%,var(--a),var(--b))}
+#orb.on{animation:p 1.2s ease-in-out infinite alternate}
+@keyframes p{to{transform:scale(1.15)}}
+@media(prefers-reduced-motion:reduce){#orb.on{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <button id="open" aria-label="محادثاتي"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  وَصْل
+  <button id="new" aria-label="محادثة جديدة"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+</header>
+<aside id="side" hidden>
+  <button id="close">إغلاق</button>
+  <button id="key">مفتاح التشغيل</button>
+  <p>محادثاتي</p>
+  <section id="list"></section>
+</aside>
+<main id="chat"></main>
+<footer>
+  <div id="preview"></div>
+  <textarea id="input" rows="1" placeholder="اسأل وَصْل" aria-label="طلبك"></textarea>
+  <div class="row">
+    <button id="attach" aria-label="صورة أو كاميرا"><svg viewBox="0 0 24 24"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/></svg></button>
+    <button id="mic" class="end" aria-label="إملاء"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+    <button id="talk" aria-label="محادثة صوتية"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></button>
+    <button id="send" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+  </div>
+  <input id="file" type="file" accept="image/*" hidden>
+</footer>
+<div id="voice" hidden>
+  <button id="orb" aria-label="تحدث"></button>
+  <p id="vstate" aria-live="polite"></p>
+  <button id="stop">إنهاء المحادثة الصوتية</button>
+</div>
+<script>
+const API='https://openrouter.ai/api/v1';
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let apiKey=load('wasl_key',''), chats=load('wasl_chats',[]);
+let current=null, msgs=[], photo='', catalog=[], busy=false, voiceOn=false, rec=null;
+
+const ROUTES={
+  chat:['anthropic','openai','google','x-ai','mistralai','deepseek','z-ai','cohere','meta-llama'],
+  code:['anthropic','openai','google','deepseek','qwen','moonshotai'],
+  search:['perplexity','google','x-ai'],
+  image:['google','openai','black-forest-labs'],
+  video:['google','kwaivgi','bytedance','alibaba','minimax','runway'],
+  speech:['openai','google','mistralai']
+};
+const MAKE='(اصنع|[أا]?عمل|أنشئ|انشئ|سوي|صمم|ولد|make|create)';
+function detect(t){
+  const wants=w=>new RegExp(MAKE+'.{0,20}('+w+')','i').test(t);
+  if(wants('فيديو|video'))return 'video';
+  if(wants('صوت|voice|audio')||/^(اقرأ|انطق)/.test(t))return 'speech';
+  if(/^(ارسم|draw)/i.test(t)||wants('صورة|شعار|image|logo'))return 'image';
+  if(/(كود|برمج|تطبيق|موقع|code|html|python)/i.test(t))return 'code';
+  if(/(ابحث|أخبار|سعر|search|news)/i.test(t))return 'search';
+  return 'chat';
+}
+async function loadCatalog(){
+  if(catalog.length)return;
+  const r=await fetch(API+'/models?output_modalities=all');
+  if(!r.ok)throw new Error('تعذر تحميل النماذج');
+  catalog=(await r.json()).data.sort((a,b)=>b.created-a.created);
+}
+function candidates(type,img){
+  const want=['image','video','speech'].includes(type)?type:'text';
+  const fits=m=>{
+    const out=m.architecture?.output_modalities||[];
+    if(/guard|embed|:free/.test(m.id)||!out.includes(want))return false;
+    return want!=='text'||(!out.includes('image')&&(!img||m.architecture.input_modalities?.includes('image')));
+  };
+  const list=ROUTES[type].map(v=>catalog.find(m=>m.id.startsWith(v+'/')&&fits(m))).filter(Boolean);
+  return list.length?list:catalog.filter(fits).slice(0,4);
+}
+async function call(path,body){
+  const headers={Authorization:'Bearer '+apiKey,'Content-Type':'application/json'};
+  const r=await fetch(API+path,body?{method:'POST',headers,body:JSON.stringify(body)}:{headers});
+  if(!r.ok){
+    const d=await r.json().catch(()=>({}));
+    throw Object.assign(new Error(d.error?.message||'خطأ '+r.status),{status:r.status});
+  }
+  return r;
+}
+function el(tag,cls,text){
+  const e=document.createElement(tag);
+  if(cls)e.className=cls;
+  if(text)e.textContent=text;
+  return e;
+}
+function show(role,text,img){
+  $('chat').querySelector('.hello')?.remove();
+  const box=el('div','msg '+role,text);
+  if(img){const i=el('img');i.src=img;i.alt='صورة';box.append(i)}
+  $('chat').append(box);
+  $('chat').scrollTop=$('chat').scrollHeight;
+  return box;
+}
+function media(tag,blob,name){
+  const box=show('assistant',''), m=el(tag), a=el('a','','تنزيل');
+  m.controls=true;
+  m.playsInline=true;
+  m.src=a.href=URL.createObjectURL(blob);
+  a.download=name; a.style.color='var(--a)';
+  box.append(m,a);
+}
+async function reply(model,type,text,img,status){
+  if(type==='speech'){
+    const input=text.includes(':')?text.slice(text.indexOf(':')+1):text;
+    const r=await call('/audio/speech',{model:model.id,input,voice:model.supported_voices?.[0]||'alloy',response_format:'mp3'});
+    media('audio',await r.blob(),'wasl.mp3');
+    return '[تم إنشاء صوت]';
+  }
+  if(type==='video'){
+    const body={model:model.id,prompt:text};
+    if(img)body.frame_images=[{type:'image_url',image_url:{url:img},frame_type:'first_frame'}];
+    const job=await(await call('/videos',body)).json();
+    for(let i=1;i<=60;i++){
+      await new Promise(r=>setTimeout(r,15000));
+      status.textContent=model.name+': يصنع الفيديو… '+i*15+' ثانية';
+      let s;
+      try{s=await(await call('/videos/'+job.id)).json()}catch{continue}
+      if(s.status==='completed'){
+        try{media('video',await(await call('/videos/'+job.id+'/content?index=0')).blob(),'wasl.mp4')}
+        catch{show('note','تعذر التنزيل. رقم المهمة: '+job.id)}
+        return '[تم إنشاء فيديو]';
+      }
+      if(['failed','cancelled','expired'].includes(s.status))throw new Error('فشل الفيديو');
+    }
+    throw Object.assign(new Error('تأخر الفيديو. رقم المهمة: '+job.id),{stop:true});
+  }
+  const sees=model.architecture.input_modalities?.includes('image');
+  const style=voiceOn?' رد بإيجاز وبكلام يصلح للنطق دون رموز.':'';
+  const messages=[{role:'system',content:'أنت مساعد في تطبيق وصل. أكمل المشروع من حيث توقف والتزم بقراراته.'+style},
+    ...msgs.slice(-30).map(m=>({role:m.role,content:sees&&m.image?[{type:'text',text:m.content},{type:'image_url',image_url:{url:m.image}}]:m.content}))];
+  const body={model:model.id,messages,max_tokens:4000};
+  if(type==='image')body.modalities=model.architecture.output_modalities.filter(x=>x==='image'||x==='text');
+  const d=await(await call('/chat/completions',body)).json();
+  if(d.error)throw new Error(d.error.message);
+  const m=d.choices[0].message;
+  if(!m.content&&!m.images)throw new Error('رد فارغ');
+  show('assistant',m.content||'',m.images?.[0]?.image_url.url);
+  return m.content||'[تم إنشاء صورة]';
+}
+function setKey(){
+  const k=prompt('ألصق مفتاح OpenRouter');
+  if(k){apiKey=k.trim();save('wasl_key',apiKey)}
+}
+function persist(){
+  if(!msgs.length)return;
+  if(!current){current={id:Date.now(),title:msgs[0].content.slice(0,40)};chats.unshift(current)}
+  current.messages=msgs.map(m=>({role:m.role,content:m.content}));
+  save('wasl_chats',chats);
+}
+function lock(on){busy=on;$('send').disabled=$('new').disabled=$('open').disabled=on}
+async function send(){
+  const text=$('input').value.trim();
+  if(!text||busy)return;
+  if(!apiKey)setKey();
+  if(!apiKey)return;
+  const type=detect(text), img=photo;
+  if(type==='video'&&!confirm('الفيديو يخصم من رصيدك. متابعة؟'))return;
+  lock(true);
+  $('input').value='';
+  show('user',text,img);
+  msgs.push({role:'user',content:text,image:img});
+  const status=show('note','أعمل…');
+  let answer='', error='لا يوجد نموذج مناسب';
+  try{
+    await loadCatalog();
+    for(const model of candidates(type,!!img)){
+      status.textContent=model.name;
+      try{
+        answer=await reply(model,type,text,img,status);
+        msgs.push({role:'assistant',content:answer});
+        break;
+      }catch(e){
+        error=e.message;
+        if(e.status===401){apiKey='';save('wasl_key','')}
+        if(e.status===401||e.stop)break;
+        status.textContent='أنتقل إلى بديل…';
+      }
+    }
+  }catch(e){error=e.message}
+  if(answer){photo='';$('preview').textContent=''}
+  else{status.textContent='لم ينجح: '+error;msgs.pop();$('input').value=text}
+  persist();
+  lock(false);
+  return answer;
+}
+
+// المحادثة الصوتية
+const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+function listen(done,end){
+  rec=new Speech();
+  rec.lang='ar-SA';
+  let heard='';
+  rec.onresult=e=>heard=e.results[0][0].transcript;
+  rec.onerror=()=>{};
+  rec.onend=()=>heard?done(heard):end?.();
+  try{rec.start()}catch{end?.()}
+}
+function say(text,done){
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text.replace(/[*#`_]/g,''));
+  u.lang='ar-SA';
+  u.onend=done;
+  speechSynthesis.speak(u);
+}
+function talk(){
+  if(!voiceOn||busy)return;
+  speechSynthesis.cancel();
+  $('orb').className='on';
+  $('vstate').textContent='أسمعك…';
+  listen(async t=>{
+    $('orb').className='';
+    $('vstate').textContent='أفكر…';
+    $('input').value=t;
+    const answer=await send();
+    if(!voiceOn)return;
+    $('vstate').textContent=answer||'لم ينجح الطلب';
+    if(answer)say(answer.slice(0,600),talk);
+  },()=>{$('orb').className='';$('vstate').textContent='اضغط الدائرة للتحدث'});
+}
+$('talk').onclick=()=>{
+  if(!Speech||!window.speechSynthesis){alert('متصفحك لا يدعم المحادثة الصوتية');return}
+  speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+  voiceOn=true;
+  $('voice').hidden=false;
+  talk();
+};
+$('orb').onclick=talk;
+$('stop').onclick=()=>{
+  voiceOn=false;
+  $('voice').hidden=true;
+  rec?.abort();
+  speechSynthesis.cancel();
+};
+$('mic').hidden=$('talk').hidden=!Speech;
+$('mic').onclick=()=>listen(t=>$('input').value+=t);
+
+function openChat(c){
+  current=c;
+  msgs=c?[...c.messages]:[];
+  $('side').hidden=true;
+  $('chat').textContent='';
+  if(!c){
+    const h=el('div','hello');
+    h.append(el('span','','مرحباً'),'كيف أساعدك؟');
+    $('chat').append(h);
+  }
+  msgs.forEach(m=>show(m.role,m.content));
+}
+function drawList(){
+  $('list').textContent=chats.length?'':'لا توجد محادثات بعد';
+  chats.forEach(c=>{
+    const row=el('div'), go=el('button','',c.title), del=el('button','','حذف');
+    go.onclick=()=>openChat(c);
+    del.onclick=()=>{
+      if(!confirm('حذف المحادثة؟'))return;
+      chats=chats.filter(x=>x!==c);
+      save('wasl_chats',chats);
+      if(current===c){openChat(null);$('side').hidden=false}
+      drawList();
+    };
+    row.append(go,del);
+    $('list').append(row);
+  });
+}
+$('open').onclick=()=>{drawList();$('side').hidden=false};
+$('close').onclick=()=>$('side').hidden=true;
+$('new').onclick=()=>openChat(null);
+$('key').onclick=setKey;
+$('send').onclick=send;
+$('attach').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const f=$('file').files[0];
+  if(!f)return;
+  try{
+    const b=await createImageBitmap(f), k=Math.min(1,1280/Math.max(b.width,b.height));
+    const c=el('canvas');
+    c.width=b.width*k; c.height=b.height*k;
+    c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+    photo=c.toDataURL('image/jpeg',.85);
+    $('preview').textContent='أُرفقت صورة';
+  }catch{$('preview').textContent='تعذر فتح الصورة'}
+  $('file').value='';
+};
+openChat(null);
+</script>
+</body>
+</html>
